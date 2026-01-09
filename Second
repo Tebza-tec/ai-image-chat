@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Image & Chat App</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body {
+            font-family: sans-serif;
+            text-align: center;
+            padding: 20px;
+            background-color: #f7f7f7;
+        }
+        img {
+            max-width: 90%;
+            margin: 20px auto;
+            display: block;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        input, button {
+            padding: 10px;
+            font-size: 16px;
+            margin: 5px 0;
+        }
+        button {
+            cursor: pointer;
+        }
+        #response, #generatedResponse {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            background-color: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            min-height: 50px;
+        }
+        h2 {
+            margin-top: 40px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>AI Image & Chat App</h1>
+
+    <!-- Section 1: Chat About an Image -->
+    <h2>Chat About an Image</h2>
+    <input type="file" id="fileInput" accept="image/*">
+    <img id="imagePreview" src="" alt="Your image will appear here">
+    <input type="text" id="prompt" placeholder="Ask Grok about this image..." style="width:80%;">
+    <button id="askBtn">Ask</button>
+    <div id="response">Grok's response will appear here...</div>
+
+    <!-- Section 2: Generate an Image from Text -->
+    <h2>Generate an Image from Text</h2>
+    <input type="text" id="imagePrompt" placeholder="Describe the image you want..." style="width:80%;">
+    <button id="generateBtn">Generate Image</button>
+    <img id="generatedImage" src="" alt="Generated image will appear here">
+    <div id="generatedResponse"></div>
+
+    <script src="https://js.puter.com/v2/"></script>
+    <script>
+        // === Chat About Uploaded Image ===
+        const fileInput = document.getElementById("fileInput");
+        const imagePreview = document.getElementById("imagePreview");
+        const prompt = document.getElementById("prompt");
+        const askBtn = document.getElementById("askBtn");
+        const responseDiv = document.getElementById("response");
+
+        let uploadedImageUrl = "";
+
+        fileInput.addEventListener("change", async (e) => {
+            const file = e.target.files[0];
+            if(!file) return;
+
+            // Show local preview
+            const reader = new FileReader();
+            reader.onload = () => imagePreview.src = reader.result;
+            reader.readAsDataURL(file);
+
+            // Upload to Imgur so AI can access
+            const formData = new FormData();
+            formData.append("image", file);
+
+            try {
+                const res = await fetch("https://api.imgur.com/3/image", {
+                    method: "POST",
+                    headers: { Authorization: "Client-ID 6e1a8b09f6b7f9e" },
+                    body: formData
+                });
+                const data = await res.json();
+                uploadedImageUrl = data.data.link;
+                console.log("Uploaded image URL:", uploadedImageUrl);
+            } catch(err) {
+                alert("Error uploading image: " + err);
+            }
+        });
+
+        askBtn.addEventListener("click", () => {
+            const question = prompt.value;
+            if(!question) return alert("Type your question first!");
+            if(!uploadedImageUrl) return alert("Upload an image first!");
+
+            puter.ai.chat(question, uploadedImageUrl, { model: "x-ai/grok-4.1-fast" })
+                .then(res => responseDiv.innerHTML = "<strong>Grok:</strong> " + res.message.content)
+                .catch(err => responseDiv.innerHTML = "<strong>Error:</strong> " + err);
+        });
+
+        // === Generate Image from Text ===
+        const generateBtn = document.getElementById("generateBtn");
+        const imagePrompt = document.getElementById("imagePrompt");
+        const generatedImage = document.getElementById("generatedImage");
+        const generatedResponse = document.getElementById("generatedResponse");
+
+        generateBtn.addEventListener("click", () => {
+            const promptText = imagePrompt.value;
+            if(!promptText) return alert("Type your prompt!");
+
+            puter.ai.txt2img(promptText, { model: "gpt-image-1.5" })
+                .then(imgEl => {
+                    generatedImage.src = imgEl.src;
+                    generatedResponse.innerHTML = "<strong>Image generated!</strong>";
+                })
+                .catch(err => generatedResponse.innerHTML = "<strong>Error:</strong> " + err);
+        });
+    </script>
+
+</body>
+</html>
